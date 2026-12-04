@@ -5,39 +5,44 @@ import SearchBar from './SearchBar';
 import RecipeCard from './RecipeCard';
 import { type Recipe } from '../types';
 import { recipes } from '../recipesData';
+import { useSearchParams } from 'react-router';
+import {
+  buildListParams,
+  filterRecipes,
+  parseListParams,
+  toggleFilterValue,
+  type FilterState
+} from '../lib/recipeFilters';
 
 interface RecipeIndexProps {
-  searchQuery: string;
-  selectedCategory: string | null;
   onRecipeClick: (recipe: Recipe) => void;
   onNavigateHome: () => void;
-  onSearch: (query: string) => void;
-}
-
-interface FilterState {
-  type: string[];
-  cuisine: string[];
-  difficulty: string[];
-  cookMethod: string[];
-  dietary: string[];
 }
 
 const RecipeIndex: React.FC<RecipeIndexProps> = ({
-  searchQuery,
-  selectedCategory,
   onRecipeClick,
-  onNavigateHome,
-  onSearch
+  onNavigateHome
 }) => {
   const { currentTheme } = useTheme();
   const [showFilters, setShowFilters] = useState(false);
-  const [filters, setFilters] = useState<FilterState>({
-    type: [],
-    cuisine: [],
-    difficulty: [],
-    cookMethod: [],
-    dietary: []
-  });
+
+  // Search, category and filters live in the URL so back, refresh and shared links keep them
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { searchQuery, category: selectedCategory, filters } = useMemo(
+    () => parseListParams(searchParams),
+    [searchParams]
+  );
+
+  // Moving to the list state we are already on must not add a duplicate history step
+  const currentParams = buildListParams({ searchQuery, category: selectedCategory, filters }).toString();
+  const goToList = (next: URLSearchParams) => {
+    setSearchParams(next, { replace: next.toString() === currentParams });
+  };
+
+  // A new search is its own step in browser history and, as before, drops the category
+  const onSearch = (query: string) => {
+    goToList(buildListParams({ searchQuery: query, category: null, filters }));
+  };
 
   // Add expanded sections state
   const [expandedSections, setExpandedSections] = useState({
@@ -139,97 +144,22 @@ const RecipeIndex: React.FC<RecipeIndexProps> = ({
     return { types, cuisines, difficulties, cookMethods };
   }, []);
 
-  // Filter recipes based on search, category, and filters
-  const filteredRecipes = useMemo(() => {
-    let filtered = recipes;
+  const filteredRecipes = useMemo(
+    () => filterRecipes(recipes, { searchQuery, category: selectedCategory, filters }),
+    [searchQuery, selectedCategory, filters]
+  );
 
-    // Category filter
-    if (selectedCategory) {
-      filtered = filtered.filter(recipe => recipe.type === selectedCategory);
-    }
-
-    // Search filter
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      
-      // Special handling for "quick" - filter by total time ≤ 30 minutes
-      if (query === 'quick') {
-        filtered = filtered.filter(recipe => {
-          const totalTime = (recipe.prepTime || 0) + (recipe.cookTime || 0);
-          return totalTime <= 30;
-        });
-      } else {
-        // Regular text search
-        filtered = filtered.filter(recipe =>
-          recipe.name.toLowerCase().includes(query) ||
-          (recipe.description && recipe.description.toLowerCase().includes(query)) ||
-          (recipe.attribution && recipe.attribution.toLowerCase().includes(query)) ||
-          recipe.cuisine.toLowerCase().includes(query) ||
-          recipe.tags.some((tag: string) => tag.toLowerCase().includes(query)) ||
-          recipe.ingredients.some((ing: any) => ing.item.toLowerCase().includes(query))
-        );
-      }
-    }
-
-    // Additional filters
-    if (filters.type.length > 0) {
-      filtered = filtered.filter(recipe => 
-        filters.type.includes(recipe.type)
-      );
-    }
-
-    if (filters.cuisine.length > 0) {
-      filtered = filtered.filter(recipe => 
-        filters.cuisine.includes(recipe.cuisine)
-      );
-    }
-
-    if (filters.difficulty.length > 0) {
-      filtered = filtered.filter(recipe => 
-        filters.difficulty.includes(recipe.difficulty)
-      );
-    }
-
-    if (filters.cookMethod.length > 0) {
-      filtered = filtered.filter(recipe =>
-        recipe.cookMethod.some((method: string) => filters.cookMethod.includes(method))
-      );
-    }
-
-    if (filters.dietary.length > 0) {
-      filtered = filtered.filter(recipe => {
-        return filters.dietary.every(diet => {
-          switch (diet) {
-            case 'vegetarian': return recipe.isVegetarian;
-            case 'vegan': return recipe.isVegan;
-            case 'gluten-free': return recipe.isGlutenFree;
-            default: return true;
-          }
-        });
-      });
-    }
-
-    return filtered;
-  }, [searchQuery, selectedCategory, filters]);
-
-  const toggleFilter = (category: keyof FilterState, value: string) => {
-    setFilters(prev => ({
-      ...prev,
-      [category]: prev[category].includes(value)
-        ? prev[category].filter(item => item !== value)
-        : [...prev[category], value]
-    }));
+  // Ticking filters updates the current history step instead of adding one per click
+  const toggleFilter = (key: keyof FilterState, value: string) => {
+    setSearchParams(
+      buildListParams({ searchQuery, category: selectedCategory, filters: toggleFilterValue(filters, key, value) }),
+      { replace: true }
+    );
   };
 
+  // Clears the filters, the search and the category
   const clearAllFilters = () => {
-    setFilters({
-      type: [],
-      cuisine: [],
-      difficulty: [],
-      cookMethod: [],
-      dietary: []
-    });
-    onSearch(''); // Also clear search query
+    goToList(new URLSearchParams());
   };
 
   const hasActiveFilters = Object.values(filters).some(arr => arr.length > 0);
@@ -258,6 +188,7 @@ const RecipeIndex: React.FC<RecipeIndexProps> = ({
           <div className="flex items-center gap-4 mb-6">
             <button
               onClick={onNavigateHome}
+              aria-label="Back to home"
               className="p-2 rounded-lg hover:opacity-80 transition-colors"
               style={currentTheme.styles.text.secondary}
             >
