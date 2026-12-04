@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { useTheme } from '../App';
 
@@ -17,6 +17,11 @@ const SearchBar: React.FC<SearchBarProps> = ({
 }) => {
   const { currentTheme } = useTheme();
   const [query, setQuery] = useState(initialValue);
+
+  // Keep the box in step when the search changes from outside (back button, Clear All)
+  useEffect(() => {
+    setQuery(initialValue);
+  }, [initialValue]);
 
   const handleSearch = () => {
     onSearch(query.trim());

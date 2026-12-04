@@ -1,9 +1,12 @@
-import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { matchPath, Navigate, Route, Routes, useLocation, useNavigate, useParams, type Location } from 'react-router';
 import Home from './components/Home';
 import RecipeIndex from './components/RecipeIndex';
 import RecipeModal from './components/RecipeModal';
 import { UserFavoritesProvider } from './components/UserFavoritesContext';
 import { type Recipe } from './types';
+import { recipes } from './recipesData';
+import { buildListParams, emptyFilters } from './lib/recipeFilters';
 
 // Theme Interface
 export interface Theme {
@@ -816,58 +819,69 @@ export const ThemeToggle: React.FC = () => {
   );
 };
 
-// App State Management
-type ViewType = 'home' | 'index';
-
-interface AppState {
-  currentView: ViewType;
-  searchQuery: string;
-  selectedCategory: string | null;
-  selectedRecipe: Recipe | null;
-  isModalOpen: boolean;
+// Routes
+//   /                   Home
+//   /recipes            Recipe list (search, category and filters live in the query string)
+//   /recipes/:recipeId  A recipe, shown as a modal over the page it was opened from
+interface RecipeLocationState {
+  backgroundLocation?: Location;
 }
 
-const App: React.FC = () => {
-  const [appState, setAppState] = useState<AppState>({
-    currentView: 'home',
-    searchQuery: '',
-    selectedCategory: null,
-    selectedRecipe: null,
-    isModalOpen: false
-  });
+const RecipeRoute: React.FC<{ hasBackground: boolean }> = ({ hasBackground }) => {
+  const { recipeId } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const closed = useRef(false);
 
-  const navigateToHome = () => {
-    setAppState(prev => ({
-      ...prev,
-      currentView: 'home',
-      searchQuery: '',
-      selectedCategory: null
-    }));
-  };
+  useEffect(() => {
+    closed.current = false;
+  }, [location.key]);
+
+  const close = useCallback(() => {
+    // Escape and the close button can both fire; only leave the recipe once
+    if (closed.current) return;
+    closed.current = true;
+    if (hasBackground) {
+      // Opened from inside the app: go back to the page underneath
+      navigate(-1);
+    } else {
+      // Opened from a direct link: there is no page to go back to
+      navigate('/recipes', { replace: true });
+    }
+  }, [hasBackground, navigate]);
+
+  const recipe = recipes.find(r => r.id === recipeId);
+  if (!recipe) {
+    return <Navigate to="/recipes" replace />;
+  }
+
+  return <RecipeModal key={recipe.id} recipe={recipe} onClose={close} />;
+};
+
+const AppRoutes: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The page under an open recipe. The copy saved with the recipe's history step can be
+  // out of date (go back, change filters, go forward), so prefer the last page actually
+  // shown this visit and fall back to the saved copy after a reload.
+  const lastPage = useRef<Location | null>(null);
+  const isRecipeUrl = matchPath('/recipes/:recipeId', location.pathname) !== null;
+  if (!isRecipeUrl) {
+    lastPage.current = location;
+  }
+  const savedBackground = (location.state as RecipeLocationState | null)?.backgroundLocation;
+  const background = savedBackground ? (lastPage.current ?? savedBackground) : undefined;
 
   const navigateToIndex = (searchQuery: string = '', category: string | null = null) => {
-    setAppState(prev => ({
-      ...prev,
-      currentView: 'index',
-      searchQuery,
-      selectedCategory: category
-    }));
+    const params = buildListParams({ searchQuery, category, filters: emptyFilters() });
+    const search = params.toString();
+    navigate({ pathname: '/recipes', search: search ? `?${search}` : '' });
   };
 
-  const openRecipeModal = (recipe: Recipe) => {
-    setAppState(prev => ({
-      ...prev,
-      selectedRecipe: recipe,
-      isModalOpen: true
-    }));
-  };
-
-  const closeRecipeModal = () => {
-    setAppState(prev => ({
-      ...prev,
-      selectedRecipe: null,
-      isModalOpen: false
-    }));
+  const openRecipe = (recipe: Recipe) => {
+    navigate(`/recipes/${recipe.id}`, {
+      state: { backgroundLocation: background ?? location } satisfies RecipeLocationState
+    });
   };
 
   const handleSearch = (query: string) => {
@@ -879,37 +893,52 @@ const App: React.FC = () => {
   };
 
   return (
+    <>
+      {/* The page. While a recipe is open, this keeps showing the page underneath it. */}
+      <Routes location={background ?? location}>
+        <Route
+          path="/"
+          element={
+            <Home
+              onSearch={handleSearch}
+              onCategoryClick={handleCategoryClick}
+              onRecipeClick={openRecipe}
+            />
+          }
+        />
+        <Route
+          path="/recipes"
+          element={
+            <RecipeIndex
+              onRecipeClick={openRecipe}
+              onNavigateHome={() => navigate('/')}
+            />
+          }
+        >
+          {/* Direct link to a recipe: the list is the page underneath */}
+          <Route path=":recipeId" element={null} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+
+      {/* The recipe modal */}
+      <Routes>
+        <Route path="/recipes/:recipeId" element={<RecipeRoute hasBackground={Boolean(background)} />} />
+        <Route path="*" element={null} />
+      </Routes>
+    </>
+  );
+};
+
+const App: React.FC = () => {
+  return (
     <ThemeProvider>
       <UserFavoritesProvider>
         <ThemeWrapper>
           {({ currentTheme }) => (
             <div className={`min-h-screen ${currentTheme.name === 'Vintage' ? 'vintage-theme' : ''}`}>
               <ThemeToggle />
-              
-              {appState.currentView === 'home' && (
-                <Home
-                  onSearch={handleSearch}
-                  onCategoryClick={handleCategoryClick}
-                  onRecipeClick={openRecipeModal}
-                />
-              )}
-
-              {appState.currentView === 'index' && (
-                <RecipeIndex
-                  searchQuery={appState.searchQuery}
-                  selectedCategory={appState.selectedCategory}
-                  onRecipeClick={openRecipeModal}
-                  onNavigateHome={navigateToHome}
-                  onSearch={handleSearch}
-                />
-              )}
-
-              {appState.isModalOpen && appState.selectedRecipe && (
-                <RecipeModal
-                  recipe={appState.selectedRecipe}
-                  onClose={closeRecipeModal}
-                />
-              )}
+              <AppRoutes />
             </div>
           )}
         </ThemeWrapper>

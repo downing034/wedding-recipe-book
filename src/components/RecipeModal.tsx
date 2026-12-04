@@ -27,12 +27,23 @@ const RecipeModal: React.FC<RecipeModalProps> = ({ recipe, onClose }) => {
   };
 
   // Handle close with animation
+  const closeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const handleClose = () => {
+    if (closeTimer.current !== null) return; // already closing
     setIsClosing(true);
-    setTimeout(() => {
+    closeTimer.current = setTimeout(() => {
       onClose();
     }, 300); // Match animation duration
   };
+
+  // If the modal goes away first (browser back, Escape), drop the pending close
+  // so it cannot fire against the next page
+  useEffect(() => {
+    return () => {
+      if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+    };
+  }, []);
 
   // Toggle ingredient checked state
   const toggleIngredient = (ingredientKey: string) => {
@@ -167,6 +178,7 @@ const RecipeModal: React.FC<RecipeModalProps> = ({ recipe, onClose }) => {
           isClosing ? 'opacity-0' : 'opacity-20'
         }`}
         onClick={handleClose}
+        data-testid="recipe-backdrop"
       />
       
       {/* Modal container with slide-up animation */}
@@ -268,6 +280,7 @@ const RecipeModal: React.FC<RecipeModalProps> = ({ recipe, onClose }) => {
         {/* Right side: Close Button */}
         <button
           onClick={handleClose}
+          aria-label="Close recipe"
           className="p-1.5 md:p-2 rounded-lg transition-colors hover:opacity-80 flex-shrink-0"
           style={currentTheme.styles.text.secondary}
         >
