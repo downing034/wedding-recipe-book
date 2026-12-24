@@ -5041,6 +5041,42 @@ export const recipes: Recipe[] = [
     notes: 'The batch can be made ahead through the straining step and kept in the fridge. Add ice and ginger beer per glass so it stays fizzy. Fresh mint muddled with the blackberries makes it a classic smash.',
     tags: ['cocktail', 'bourbon', 'blackberry', 'ginger beer', 'smash', 'make ahead', 'party drink', 'gta'],
     createdAt: '2026-12-04T00:00:00Z'
+  },
+  {
+    id: 'cranberry-sauce-meatballs',
+    name: 'Cranberry Sauce Meatballs',
+    description: 'Frozen precooked meatballs simmered in a sweet and spicy cranberry chili sauce',
+    attribution: 'Taste of Home',
+    type: 'appetizer',
+    cuisine: 'American',
+    isFavorite: false,
+    isVegetarian: false,
+    isVegan: false,
+    isGlutenFree: false,
+    cookMethod: ['stovetop', 'microwave'],
+    prepTime: 5,
+    cookTime: 25,
+    totalTime: 30,
+    difficulty: 'easy',
+    servings: 60, // makes about 5 dozen meatballs
+    equipment: ['large saucepan', 'microwave'],
+    ingredients: [
+      { amount: 1, unit: '14oz can', item: 'jellied cranberry sauce' },
+      { amount: 1, unit: '12oz bottle', item: 'chili sauce' },
+      { amount: 0.75, unit: 'cup', item: 'brown sugar', preparation: 'packed' },
+      { amount: 0.5, unit: 'teaspoon', item: 'chili powder' },
+      { amount: 0.5, unit: 'teaspoon', item: 'ground cumin' },
+      { amount: 0.25, unit: 'teaspoon', item: 'cayenne pepper' },
+      { amount: 1, unit: '32oz package', item: 'frozen fully cooked homestyle meatballs', preparation: 'thawed', notes: 'we use Cooked Perfect Italian Style' }
+    ],
+    instructions: [
+      'Defrost the meatballs in the microwave: 1 minute for 6 meatballs, plus 1 more minute for each additional 6. Rotate them every minute.',
+      'In a large saucepan over medium heat, combine the cranberry sauce, chili sauce, brown sugar, chili powder, cumin, and cayenne. Stir until the sugar is dissolved.',
+      'Add the meatballs and cook, stirring occasionally, until heated through, 20-25 minutes.'
+    ],
+    notes: 'Makes about 5 dozen meatballs. The meatballs need to be defrosted before they go in the sauce. The microwave times are from the Cooked Perfect bag. Homemade meatballs can be used in place of frozen.',
+    tags: ['meatballs', 'cranberry', 'party appetizer', 'holiday', 'sweet and spicy', 'quick'],
+    createdAt: '2026-12-24T00:00:00Z'
   }
 
 
